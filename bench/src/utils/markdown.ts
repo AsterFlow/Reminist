@@ -15,6 +15,7 @@ export function buildMarkdownReport(reports: SuiteReport[]): string {
   const addWinner = getWinner('Route Addition Test');
   const staticWinner = getWinner('Find Test (Static)');
   const dynamicWinner = getWinner('Find Test (Dynamic & Wildcard)');
+  const distinctWinner = getWinner('Find Test (Distinct Paths)');
   const missWinner = getWinner('Find Test (Non-Existent)');
 
   const reportTables = reports.map(report => `### ${report.name}
@@ -50,6 +51,7 @@ The following observations are based on the latest benchmark run:
   * **Route Addition**: ${formatName(addWinner)} shows leading performance in route registration.
   * **Static Routes**: For static routes, ${formatName(staticWinner)} leads with the lowest latency and highest throughput.
   * **Dynamic & Wildcard Routes**: ${formatName(dynamicWinner)} is the fastest and most efficient for complex routing patterns.
+  * **Distinct Paths**: ${formatName(distinctWinner)} is the fastest when every lookup uses a new path.
   * **Non-Existent Routes**: ${formatName(missWinner)} is the quickest at handling invalid or unmatched paths.
 
 > Compare the results in the tables above for exact latency differences.

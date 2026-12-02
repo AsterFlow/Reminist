@@ -4,8 +4,9 @@ import type { NodeParams } from '../types/node'
 import { NodeType } from '../types/node'
 
 /**
- * Represents a single node in the routing tree.
- * 
+ * Represents a single node in the segment trie: one node per path segment
+ * (the text between two slashes), never a fragment of a segment as in a radix tree.
+ *
  * @template Data The type of data associated with this node (e.g., a handler).
  * @template Path The string literal representing the segment name.
  * @template Endpoint Whether this node is a final route segment.
@@ -25,22 +26,19 @@ export class Node<
   type: NodeType
   /** The name of the parameter extracted from this segment, if any */
   paramName: string
+  /** Parameter names from the root down to this node, in path order. Kept by `addChild`. */
+  paramNames: readonly string[] = []
 
   /** Direct child nodes with static names */
   public staticChildren: NullProtoObj<Node<Data, any, any>> = new NullProtoObj()
-  /** Child node for simple dynamic segments (e.g., ':id') */
-  public dynamicChild: Node<Data, any, any> | null = null
-  /** Child node for catch-all segments (e.g., '[...slug]') */
-  public catchAllChild: Node<Data, any, any> | null = null
-  /** Child node for optional catch-all segments (e.g., '[[...slug]]') */
-  public optionalCatchAllChild: Node<Data, any, any> | null = null
-  /** Child node for wildcard segments (e.g., '*') */
-  public wildcardChild: Node<Data, any, any> | null = null
+  /**
+   * The only non-static child: `:id`, `[id]`, `[[id]]`, `[...slug]`, `[[...slug]]` or `*`.
+   * One parent never has two, because `Reminist.add` refuses the second one as a conflict.
+   */
+  public parameterChild: Node<Data, any, any> | null = null
 
   /** Total number of direct children */
   public childCount = 0
-  /** Number of non-static children */
-  public dynamicChildCount = 0
 
   /**
    * Creates a new Node instance.
@@ -63,6 +61,7 @@ export class Node<
    * - `:id`       → Dynamic (paramName: 'id')
    * - `*`         → Wildcard (paramName: '*')
    * - `[id]`      → Dynamic (paramName: 'id')
+   * - `[[id]]`    → OptionalDynamic (paramName: 'id')
    * - `[...id]`   → CatchAll (paramName: 'id')
    * - `[[...id]]` → OptionalCatchAll (paramName: 'id')
    * - Otherwise   → Static (paramName: '')
@@ -94,9 +93,16 @@ export class Node<
 
       if (secondCharCode === CHAR_OPEN_BRACKET) {
         // [[...id]]  →  strip leading '[[...' (5 chars) and trailing ']]' (2 chars)
+        // [[id]]     →  strip leading '[[' (2 chars) and trailing ']]' (2 chars)
+        const hasEllipsis =
+          segment.charCodeAt(2) === CHAR_DOT &&
+          segment.charCodeAt(3) === CHAR_DOT &&
+          segment.charCodeAt(4) === CHAR_DOT
         return {
-          type: NodeType.OptionalCatchAll,
-          paramName: segment.substring(5, segment.length - 2),
+          type: hasEllipsis ? NodeType.OptionalCatchAll : NodeType.OptionalDynamic,
+          paramName: hasEllipsis
+            ? segment.substring(5, segment.length - 2)
+            : segment.substring(2, segment.length - 2),
         }
       }
 
@@ -127,25 +133,10 @@ export class Node<
    */
   addChild(child: Node<Data, string, boolean>): void {
     this.childCount++
-    if (child.type !== NodeType.Static) this.dynamicChildCount++
+    child.paramNames = child.type === NodeType.Static ? this.paramNames : [...this.paramNames, child.paramName]
 
-    switch (child.type) {
-    case NodeType.Static:
-      this.staticChildren[child.name] = child
-      break
-    case NodeType.Dynamic:
-      this.dynamicChild = child
-      break
-    case NodeType.CatchAll:
-      this.catchAllChild = child
-      break
-    case NodeType.OptionalCatchAll:
-      this.optionalCatchAllChild = child
-      break
-    case NodeType.Wildcard:
-      this.wildcardChild = child
-      break
-    }
+    if (child.type === NodeType.Static) this.staticChildren[child.name] = child
+    else this.parameterChild = child
   }
 
   /**
@@ -154,24 +145,7 @@ export class Node<
    */
   removeChild(child: Node<Data, any, any>): void {
     this.childCount--
-    if (child.type !== NodeType.Static) this.dynamicChildCount--
-
-    switch (child.type) {
-    case NodeType.Static:
-      if (this.staticChildren) delete this.staticChildren[child.name]
-      break
-    case NodeType.Dynamic:
-      this.dynamicChild = null
-      break
-    case NodeType.CatchAll:
-      this.catchAllChild = null
-      break
-    case NodeType.OptionalCatchAll:
-      this.optionalCatchAllChild = null
-      break
-    case NodeType.Wildcard:
-      this.wildcardChild = null
-      break
-    }
+    if (child.type === NodeType.Static) delete this.staticChildren[child.name]
+    else this.parameterChild = null
   }
 }

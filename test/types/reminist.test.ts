@@ -1,7 +1,7 @@
 import { describe, test } from 'bun:test'
 import { expectTypeOf } from 'expect-type'
 import { Reminist } from '../../src'
-import type { RouteToAutocomplete, ExtractParams } from '../../src/types/reminist'
+import type { RouteToAutocomplete, RouteToType, ExtractParams } from '../../src/types/reminist'
 
 describe('Reminist Type Testing', () => {
   test('RouteToAutocomplete should convert patterns to user-friendly placeholders', () => {
@@ -36,5 +36,32 @@ describe('Reminist Type Testing', () => {
         expectTypeOf(matchStatic.node.store.kind).toEqualTypeOf<string>();
     }
     expectTypeOf(matchStatic.params).toEqualTypeOf<Record<string, string>>();
+  });
+
+  test('[id] is typed like :id', () => {
+    expectTypeOf<ExtractParams<'/users/[id]'>>().toEqualTypeOf<{ id: string }>();
+    expectTypeOf<ExtractParams<'/users/[id]/posts/:post'>>().toEqualTypeOf<{ id: string, post: string }>();
+    expectTypeOf<RouteToType<'/users/[id]/posts'>>().toEqualTypeOf<`/users/${string}/posts`>();
+    expectTypeOf<RouteToAutocomplete<'/users/[id]/posts'>>().toEqualTypeOf<'/users/<id>/posts'>();
+
+    const router = new Reminist({ keys: ['GET'] })
+      .add('GET', '/users/[id]', { kind: 'user' as const })
+      .add('GET', '/docs/[[...slug]]', { kind: 'docs' as const });
+
+    const user = router.find('GET', '/users/5');
+    expectTypeOf(user.params).toEqualTypeOf<{ id: string }>();
+    expectTypeOf(user.node!.store.kind).toEqualTypeOf<'user'>();
+    expectTypeOf(router.find('GET', '/docs').params).toEqualTypeOf<{ slug: string }>();
+
+    const path: string = '/anything';
+    expectTypeOf(router.find('GET', path).params).toEqualTypeOf<Record<string, string>>();
+  });
+
+  test('every parameter of a route is typed, and static segments add none', () => {
+    expectTypeOf<ExtractParams<'/teams/:team/files/[...path]'>>().toEqualTypeOf<{ team: string, path: string }>();
+    expectTypeOf<ExtractParams<'/teams/:team/*'>>().toEqualTypeOf<{ team: string, '*': string }>();
+    expectTypeOf<ExtractParams<'/event/:id/comments'>>().toEqualTypeOf<{ id: string }>();
+    expectTypeOf<ExtractParams<string>>().toEqualTypeOf<Record<string, string>>();
+    expectTypeOf<ExtractParams<never>>().toEqualTypeOf<Record<string, string>>();
   });
 });

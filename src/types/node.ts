@@ -12,6 +12,8 @@ export enum NodeType {
   OptionalCatchAll = 3,
   /** A wildcard segment (e.g., '*') */
   Wildcard = 4,
+  /** An optional segment: one segment or none (e.g., '[[id]]') */
+  OptionalDynamic = 5,
 }
 
 /**

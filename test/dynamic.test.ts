@@ -54,4 +54,30 @@ describe('Reminist - Dynamic & Catch-all Routes', () => {
     expect(withPathResult.node).not.toBeNull()
     expect(withPathResult.params).toEqual({ slug: 'landscapes/ocean' })
   })
+
+  test.each(['', '/u', '/teams/:team'])('%s/[[id]] takes one segment or none', (parent) => {
+    const router = new Reminist({ keys: ['get'] }).add('get', `${parent}/[[id]]`, 'user')
+    const base   = parent.replace(':team', 'core')
+    const team: Record<string, string> = parent.includes(':team') ? { team: 'core' } : {}
+
+    for (const path of [base || '/', `${base}/`]) {
+      expect(router.find('get', path).node?.store).toBe('user')
+      expect({ ...router.find('get', path).params }).toEqual({ ...team, id: '' })
+    }
+    expect({ ...router.find('get', `${base}/a`).params }).toEqual({ ...team, id: 'a' })
+
+    for (const path of [`${base}/a/b`, `${base}/a//`, `${base || '/x'}//`]) {
+      expect(router.find('get', path).node).toBeNull()
+      expect({ ...router.find('get', path).params }).toEqual({})
+    }
+  })
+
+  test('[[id]] next to a static segment, and after it is deleted', () => {
+    const router = new Reminist({ keys: ['get'] }).add('get', '/u/[[id]]', 'user').add('get', '/u/new/form', 'form')
+
+    expect({ ...router.find('get', '/u/new').params }).toEqual({ id: 'new' })
+    router.delete('get', '/u/[[id]]')
+    expect(router.find('get', '/u').node).toBeNull()
+    expect(router.find('get', '/u/new/form').node?.store).toBe('form')
+  })
 })

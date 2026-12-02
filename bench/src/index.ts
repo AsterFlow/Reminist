@@ -77,6 +77,21 @@ async function runDynamicLookupSuite(adapters: RouterAdapter[]) {
   );
 }
 
+async function runDistinctLookupSuite(adapters: RouterAdapter[]) {
+  return runSuite(
+    {
+      name: 'Find Test (Distinct Paths)',
+      description: 'This test looks up a different path on every call, as real traffic on `/event/:id/comments` does, so nothing remembered from an earlier call can help.'
+    },
+    bench => {
+      for (const adapter of adapters) {
+        let id = 0;
+        bench.add(adapter.name, () => adapter.find('GET', `/event/${id++}/comments`));
+      }
+    }
+  );
+}
+
 async function runMissingLookupSuite(adapters: RouterAdapter[]) {
   const [method, path] = MISS_URL;
 
@@ -107,6 +122,7 @@ async function main() {
     await runAdditionSuite(),
     await runStaticLookupSuite(adapters),
     await runDynamicLookupSuite(adapters),
+    await runDistinctLookupSuite(adapters),
     await runMissingLookupSuite(adapters),
   ];
 

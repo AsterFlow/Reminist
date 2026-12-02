@@ -1,8 +1,37 @@
-
+# dependencies
 /node_modules
+
+# output
 /dist
 /doc
+/docs
+*.tgz
 
+# coverage & logs
+coverage
+*.lcov
+logs
+*.log
+
+# dotenv
+.env
+.env.*
+
+# caches
+.cache
+.eslintcache
+*.tsbuildinfo
+
+# OS / IDE / temp
+.DS_Store
+Thumbs.db
+.idea
+*.tmp
+*.temp
+
+# local scratch / coding agents
 test.ts
 benchmark.js
-/docs
+/.handoff/
+/.claude/
+

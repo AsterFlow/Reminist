@@ -1,13 +1,14 @@
 import { build, type Options } from 'tsup'
-import { writeFile } from 'fs/promises'
+import { cp, rm, writeFile } from 'fs/promises'
 import { existsSync } from 'fs'
-import { rm } from 'fs/promises'
 
 if (existsSync('dist')) await rm('dist', { recursive: true })
 
+const ENTRIES = ['src/index.ts', 'src/trace.ts']
+
 const sharedConfig: Options = {
   platform: 'node',
-  entry: ['src/index.ts'],
+  entry: ENTRIES,
   bundle: true,
   minifyIdentifiers: true,
   minifySyntax: true,
@@ -32,13 +33,17 @@ await build({
 })
 
 await build({
-  entry: ['src/index.ts'],
+  entry: ENTRIES,
   format: 'esm',
   dts: {
     only: true,
   },
   outDir: 'dist/types',
 })
+
+// TypeScript reads a declaration file with the module format of the nearest package.json, so
+// `require` needs its own copy next to the CommonJS build.
+await cp('dist/types', 'dist/cjs', { recursive: true })
 
 await writeFile('dist/cjs/package.json', JSON.stringify({ type: 'commonjs' }, null, 2))
 await writeFile('dist/mjs/package.json', JSON.stringify({ type: 'module' }, null, 2))
