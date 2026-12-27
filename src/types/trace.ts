@@ -1,4 +1,4 @@
-import type { Node } from '../controllers/Node'
+import type { AnyNode } from '../controllers/Node'
 import type { NodeType } from './node'
 
 /** Kind of a single step returned by `traceAdd` and `traceFind`. */
@@ -42,17 +42,17 @@ export interface ReministStep {
 /** Follows a lookup through the trie. */
 export interface LookupObserver {
   /** The search moves to `child`, which takes `value` from the path. */
-  enter(child: Node<any, any, any>, value: string): void
+  enter(child: AnyNode, value: string): void
   /** The search gave up on the last entered child and returned to its parent. */
   leave(): void
   /** Nothing under `node` matches `segment`, or the path ended on a node that is not an endpoint. */
-  miss(node: Node<any, any, any>, segment?: string): void
+  miss(node: AnyNode, segment?: string): void
 }
 
 /** Follows an insertion through the trie. */
 export interface InsertObserver {
   /** The route goes through `node`, which was just created or already existed. */
-  enter(node: Node<any, any, any>, created: boolean): void
+  enter(node: AnyNode, created: boolean): void
   /** The route was refused because `existing` already takes the parameter at this level. */
-  conflict(existing: Node<any, any, any>, segment: string): void
+  conflict(existing: AnyNode, segment: string): void
 }

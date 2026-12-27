@@ -10,9 +10,14 @@
     "typescript": "^5"
   },
   "dependencies": {
-    "memoirist": "^0.4.0",
+    "@medley/router": "^0.2.1",
+    "find-my-way": "9.11.0",
+    "hono": "^5.0.6",
+    "memoirist": "1.2.5",
     "radix-way": "^1.6.1",
-    "rou3": "^0.8.1",
-    "tinybench": "^6.0.0"
+    "reminist-v2": "npm:reminist@2.0.0",
+    "rou3": "^1.0.0",
+    "tinybench": "^6.0.0",
+    "trouter": "^4.0.0"
   }
 }

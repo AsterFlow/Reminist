@@ -30,12 +30,12 @@ export class Node<
   paramNames: readonly string[] = []
 
   /** Direct child nodes with static names */
-  public staticChildren: NullProtoObj<Node<Data, any, any>> = new NullProtoObj()
+  public staticChildren: NullProtoObj<Node<Data, string, boolean>> = new NullProtoObj()
   /**
    * The only non-static child: `:id`, `[id]`, `[[id]]`, `[...slug]`, `[[...slug]]` or `*`.
    * One parent never has two, because `Reminist.add` refuses the second one as a conflict.
    */
-  public parameterChild: Node<Data, any, any> | null = null
+  public parameterChild: Node<Data, string, boolean> | null = null
 
   /** Total number of direct children */
   public childCount = 0
@@ -47,7 +47,7 @@ export class Node<
   constructor(params: NodeParams<Data, Endpoint, Path>) {
     this.name     = params.name
     this.endpoint = params.endpoint as Endpoint
-    this.store    = (params as any).store
+    this.store    = params.store as Node<Data, Path, Endpoint>['store']
 
     const { type, paramName } = Node.resolveSegmentType(this.name)
     this.type      = type
@@ -135,17 +135,22 @@ export class Node<
     this.childCount++
     child.paramNames = child.type === NodeType.Static ? this.paramNames : [...this.paramNames, child.paramName]
 
-    if (child.type === NodeType.Static) this.staticChildren[child.name] = child
-    else this.parameterChild = child
+    if (child.type === NodeType.Static) {
+      this.staticChildren[child.name] = child
+    } else this.parameterChild = child
   }
 
   /**
    * Removes a child node from this node.
    * @param child The node to remove.
    */
-  removeChild(child: Node<Data, any, any>): void {
+  removeChild(child: Node<Data, string, boolean>): void {
     this.childCount--
-    if (child.type === NodeType.Static) delete this.staticChildren[child.name]
-    else this.parameterChild = null
+    if (child.type === NodeType.Static) {
+      delete this.staticChildren[child.name]
+    } else this.parameterChild = null
   }
 }
+
+/** A node of which only the shape is known, not the stored data. */
+export type AnyNode = Node<unknown, string, boolean>

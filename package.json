@@ -1,7 +1,7 @@
 {
   "name": "reminist",
-  "version": "2.0.0",
-  "description": "Zero-dependency, type-safe path router for TypeScript and JavaScript, built on a segment trie.",
+  "version": "2.1.0",
+  "description": "Zero-dependency, type-safe path router for TypeScript and JavaScript, built on a radix tree.",
   "main": "dist/cjs/index.cjs",
   "module": "dist/mjs/index.js",
   "types": "dist/types/index.d.ts",
@@ -13,7 +13,7 @@
     "typescript",
     "router",
     "routing",
-    "segment-trie",
+    "radix-tree",
     "trie",
     "performance",
     "high-performance",
@@ -26,6 +26,10 @@
     "javascript",
     "url-router",
     "path-matching",
+    "url-pattern",
+    "http",
+    "http-router",
+    "browser",
     "type-safe",
     "optimized",
     "low-latency"
@@ -43,7 +47,7 @@
   "bugs": {
     "url": "https://github.com/AsterFlow/Reminist/issues"
   },
-  "homepage": "https://github.com/AsterFlow/Reminist",
+  "homepage": "https://asterflow.github.io/Reminist/",
   "exports": {
     ".": {
       "import": {
@@ -79,6 +83,7 @@
   },
   "files": [
     "dist",
+    "GUIDE.md",
     "CHANGELOG.md",
     "MIGRATION.md"
   ],

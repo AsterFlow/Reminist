@@ -1,12 +1,11 @@
 import type { Reminist } from './controllers/Reminist'
 import { NodeType } from './types/node'
 import type { ReministStep } from './types/trace'
-import { Node } from './controllers/Node'
-import { splitPathSegments } from './utils/path'
+import { Node, type AnyNode } from './controllers/Node'
+import { matchNode } from './utils/matchNode'
+import { pathEnd, pathStart, splitPathSegments } from './utils/path'
 
 export type { ReministStep, ReministStepKind } from './types/trace'
-
-type AnyNode = Node<any, any, any>
 
 /** The part of a step that identifies a node. */
 function describe(node: AnyNode): Pick<ReministStep, 'nodeName' | 'nodeType'> {
@@ -32,8 +31,8 @@ function describe(node: AnyNode): Pick<ReministStep, 'nodeName' | 'nodeType'> {
  * console.log(steps.map(step => step.kind)) // [ 'split', 'create', 'create', 'endpoint' ]
  * ```
  */
-export function traceAdd<Keys extends readonly string[]>(
-  router: Reminist<any, Keys>,
+export function traceAdd<Keys extends readonly string[], Context extends Record<string, unknown> = Record<string, unknown>>(
+  router: Reminist<Context, Keys>,
   key: Keys[number],
   path: string,
   store: unknown = path,
@@ -92,25 +91,32 @@ export function traceAdd<Keys extends readonly string[]>(
  * console.log(steps.at(-1)?.params) // { id: '42' }
  * ```
  */
-export function traceFind<Keys extends readonly string[]>(
-  router: Reminist<any, Keys>,
+export function traceFind<Keys extends readonly string[], Context extends Record<string, unknown> = Record<string, unknown>>(
+  router: Reminist<Context, Keys>,
   key: Keys[number],
   path: string,
 ): ReministStep[] {
   const steps: ReministStep[] = [{ kind: 'split', depth: 0, segments: splitPathSegments(path) }]
-  const visited: Array<{ node: AnyNode, value: string }> = [{ node: new Node({ name: '/', endpoint: false }), value: '' }]
+  const root: AnyNode = new Node({ name: '/', endpoint: false })
+  const visited: Array<{ node: AnyNode, value: string }> = [{ node: root, value: '' }]
 
   const currentParams = (): Record<string, string> => Object.fromEntries(
     visited.filter(({ node }) => node.type !== NodeType.Static).map(({ node, value }) => [node.paramName, value])
   )
 
-  const found = router.lookup(key, path, [], {
-    enter(child, value) {
-      const parent = visited.at(-1)!.node
-      const depth  = visited.length
-      const last   = steps.at(-1)!
+  const hit   = router.lookup(key, path)
+  const trie  = router.trieOf(key)
+  const start = pathStart(path)
+  const end   = pathEnd(path)
 
-      if (last.kind === 'fail') {
+  // Only the node of a route without parameters is named by its whole path. It is not in the trie.
+  const found = hit?.name.startsWith('/') || !trie ? hit : matchNode(trie, path, start === end ? end + 1 : start, end, {
+    enter(child, value) {
+      const parent = visited.at(-1)?.node ?? root
+      const depth  = visited.length
+      const last   = steps.at(-1)
+
+      if (last?.kind === 'fail') {
         last.kind = 'dead-end'
         steps.push({ kind: 'backtrack', depth: depth - 1, segment: value.split('/')[0], ...describe(parent), params: currentParams() })
       }

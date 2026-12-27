@@ -1,0 +1,173 @@
+{
+	"date": "2026-12-27",
+	"cpu": "13th Gen Intel(R) Core(TM) i7-13620H",
+	"routes": 30,
+	"passes": 9,
+	"versions": {
+		"memoirist": "1.2.5",
+		"rou3": "1.0.0",
+		"radix-way": "1.6.1",
+		"find-my-way": "9.11.0",
+		"hono": "5.0.6",
+		"trouter": "4.0.0",
+		"@medley/router": "0.2.1"
+	},
+	"runtimes": [
+		{
+			"runtime": "Bun",
+			"version": "1.4.0",
+			"cases": {
+				"mixed": {
+					"reminist": 88,
+					"reminist match": 75,
+					"reminist 2.0": 282,
+					"memoirist": 92,
+					"rou3": 401,
+					"radix-way": 137,
+					"find-my-way": 166,
+					"hono": 549,
+					"trouter": 542,
+					"medley": 110
+				},
+				"static": {
+					"reminist": 53,
+					"reminist match": 49,
+					"reminist 2.0": 51,
+					"memoirist": 54,
+					"rou3": 51,
+					"radix-way": 31,
+					"find-my-way": 98,
+					"hono": 333,
+					"trouter": 479,
+					"medley": 74
+				},
+				"one": {
+					"reminist": 90,
+					"reminist match": 80,
+					"reminist 2.0": 324,
+					"memoirist": 96,
+					"rou3": 456,
+					"radix-way": 159,
+					"find-my-way": 168,
+					"hono": 505,
+					"trouter": 538,
+					"medley": 113
+				},
+				"many": {
+					"reminist": 133,
+					"reminist match": 111,
+					"reminist 2.0": 439,
+					"memoirist": 139,
+					"rou3": 625,
+					"radix-way": 215,
+					"find-my-way": 212,
+					"hono": 797,
+					"trouter": 588,
+					"medley": 158
+				},
+				"rest": {
+					"reminist": 51,
+					"reminist match": 49,
+					"reminist 2.0": 264,
+					"memoirist": 47,
+					"rou3": 491,
+					"radix-way": 105,
+					"find-my-way": 117,
+					"hono": 482,
+					"trouter": 513,
+					"medley": 64
+				},
+				"miss": {
+					"reminist": 63,
+					"reminist match": 59,
+					"reminist 2.0": 319,
+					"memoirist": 57,
+					"rou3": 423,
+					"radix-way": 98,
+					"find-my-way": 121,
+					"hono": 454,
+					"trouter": 468,
+					"medley": 71
+				}
+			}
+		},
+		{
+			"runtime": "Node",
+			"version": "26.7.0",
+			"cases": {
+				"mixed": {
+					"reminist": 111,
+					"reminist match": 92,
+					"reminist 2.0": 241,
+					"memoirist": 123,
+					"rou3": 516,
+					"radix-way": 261,
+					"find-my-way": 155,
+					"hono": 597,
+					"trouter": 660,
+					"medley": 136
+				},
+				"static": {
+					"reminist": 57,
+					"reminist match": 61,
+					"reminist 2.0": 63,
+					"memoirist": 65,
+					"rou3": 59,
+					"radix-way": 64,
+					"find-my-way": 98,
+					"hono": 387,
+					"trouter": 584,
+					"medley": 83
+				},
+				"one": {
+					"reminist": 121,
+					"reminist match": 96,
+					"reminist 2.0": 277,
+					"memoirist": 137,
+					"rou3": 599,
+					"radix-way": 317,
+					"find-my-way": 157,
+					"hono": 565,
+					"trouter": 673,
+					"medley": 156
+				},
+				"many": {
+					"reminist": 196,
+					"reminist match": 133,
+					"reminist 2.0": 390,
+					"memoirist": 193,
+					"rou3": 840,
+					"radix-way": 414,
+					"find-my-way": 223,
+					"hono": 914,
+					"trouter": 719,
+					"medley": 219
+				},
+				"rest": {
+					"reminist": 59,
+					"reminist match": 59,
+					"reminist 2.0": 235,
+					"memoirist": 83,
+					"rou3": 727,
+					"radix-way": 228,
+					"find-my-way": 102,
+					"hono": 527,
+					"trouter": 632,
+					"medley": 72
+				},
+				"miss": {
+					"reminist": 69,
+					"reminist match": 75,
+					"reminist 2.0": 267,
+					"memoirist": 71,
+					"rou3": 582,
+					"radix-way": 203,
+					"find-my-way": 112,
+					"hono": 466,
+					"trouter": 551,
+					"medley": 84
+				}
+			}
+		}
+	]
+}

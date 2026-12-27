@@ -1,6 +1,6 @@
 {
   "entryPoints": ["src/index.ts", "src/trace.ts"],
-  "out": "docs",
+  "out": "doc",
   "name": "Reminist",
   "includeVersion": true,
   "excludeInternal": true,

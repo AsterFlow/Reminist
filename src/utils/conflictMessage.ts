@@ -1,4 +1,4 @@
-import { Node } from '../controllers/Node'
+import { Node, type AnyNode } from '../controllers/Node'
 import { NodeType } from '../types/node'
 
 const KIND_LABELS: Record<NodeType, string> = {
@@ -11,7 +11,7 @@ const KIND_LABELS: Record<NodeType, string> = {
 }
 
 /** Rebuilds the template of the first route registered at or below `node`. */
-function firstRouteBelow(node: Node<any, any, any>, prefix: string): string {
+function firstRouteBelow(node: AnyNode, prefix: string): string {
   let current = node
   let route   = `${prefix}/${node.name}`
 
@@ -32,15 +32,16 @@ function firstRouteBelow(node: Node<any, any, any>, prefix: string): string {
  * @param key The key group the route was being added to.
  * @param segments Segments of the refused route.
  * @param index Index of the refused segment.
+ * @param segment The refused segment.
  * @param existing The parameter node that already sits at that position.
  */
 export function conflictMessage(
   key: string,
   segments: string[],
   index: number,
-  existing: Node<any, any, any>,
+  segment: string,
+  existing: AnyNode,
 ): string {
-  const segment = segments[index]!
   const prefix  = segments.slice(0, index).map(name => `/${name}`).join('')
   const refused = `/${segments.join('/')}`
   const type    = Node.resolveSegmentType(segment).type

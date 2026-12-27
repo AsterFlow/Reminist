@@ -1,16 +1,12 @@
-<div align="center">
-
 # Reminist
 
-[![npm version](https://img.shields.io/npm/v/reminist?style=for-the-badge&colorA=302D41&colorB=f9e2af&logo=npm)](https://www.npmjs.com/package/reminist)
-![license-info](https://img.shields.io/github/license/AsterFlow/Reminist?style=for-the-badge&colorA=302D41&colorB=f9e2af&logoColor=f9e2af)
-![bundle-size](https://img.shields.io/bundlejs/size/Reminist?style=for-the-badge&colorA=302D41&colorB=3ac97b)
+<a href="https://www.npmjs.com/package/reminist"><img src="https://img.shields.io/npm/v/reminist?style=for-the-badge&amp;labelColor=0b1236&amp;color=1438f5&amp;logo=npm&amp;logoColor=ffffff" alt="npm version"></a> <a href="https://github.com/AsterFlow/Reminist/blob/main/LICENSE.md"><img src="https://img.shields.io/npm/l/reminist?style=for-the-badge&amp;labelColor=0b1236&amp;color=1438f5" alt="License"></a> <a href="https://bundlejs.com/?q=reminist"><img src="https://img.shields.io/bundlejs/size/reminist?style=for-the-badge&amp;labelColor=0b1236&amp;color=1438f5" alt="Bundle size"></a>
 
-</div>
+You add the routes of your site, each with a function or any other data. When someone opens `/users/42`, Reminist finds `/users/:id` and gives you what you stored there, with the id `42`. TypeScript knows the types of both. Reminist has no dependencies and works with any server.
 
-Reminist is a path router for TypeScript and JavaScript. You register route templates with any data you like, and it finds the template that matches a path, with the parameters typed from the template. It has no dependencies and no runtime-specific code.
+**[Documentation and playground](https://asterflow.github.io/Reminist/)**, in English and Portuguese. The npm package also has a [one-page guide](https://github.com/AsterFlow/Reminist/blob/main/GUIDE.md) for AI agents.
 
-Coming from 1.x? Read [MIGRATION.md](https://github.com/AsterFlow/Reminist/blob/main/MIGRATION.md): some pairs of routes that 1.x accepted are now refused.
+Coming from 1.x? Read [MIGRATION.md](https://github.com/AsterFlow/Reminist/blob/main/MIGRATION.md): version 2 refuses some routes that 1.x accepted.
 
 ## Install
 
@@ -18,9 +14,9 @@ Coming from 1.x? Read [MIGRATION.md](https://github.com/AsterFlow/Reminist/blob/
 npm install reminist
 ```
 
-`bun add`, `pnpm add` and `yarn add` work too. The package ships ES modules, CommonJS and type declarations. TypeScript is optional.
+`bun add`, `pnpm add` and `yarn add` work too. You can use `import` or `require`, in TypeScript or JavaScript.
 
-## Quick start
+## Add a route and find it
 
 ```typescript
 import { Reminist } from 'reminist'
@@ -37,33 +33,36 @@ if (node) {
 }
 ```
 
-`keys` are the groups routes are registered under, usually HTTP methods. Routes of different keys never affect each other.
+The keys are usually the HTTP methods. Each one has its own routes, so a search in `GET` never finds a `POST` route.
 
-Chain the calls to `add`, or keep the returned value. It is the same router, but its type knows the new route.
+Chain the calls to `add`, as above, or keep what it returns. It's the same router, but TypeScript only knows about the new route through the returned value.
 
-## Route syntax
+## How to write a route
 
-A template is split at each `/`, and every segment has one of these forms:
+A segment is the text between two slashes. You can write each one in these ways:
 
-| Kind | Segment | Example | Matches | Parameters |
+| Kind | Segment | Example | Accepts | `params` |
 | :--- | :--- | :--- | :--- | :--- |
-| Static | `text` | `/about/contact` | exactly that text | none |
-| Dynamic | `:name` or `[name]` | `/users/:id` | one segment | `{ id: '10' }` |
-| Optional | `[[name]]` | `/users/[[id]]` | zero or one segment | `{ id: '' }` for `/users` |
-| Catch-all | `[...name]` | `/docs/[...path]` | one or more segments | `{ path: 'guide/install' }` |
-| Optional catch-all | `[[...name]]` | `/blog/[[...slug]]` | zero or more segments | `{ slug: '' }` for `/blog` |
-| Wildcard | `*` | `/assets/*` | one or more segments | `{ '*': 'css/main.css' }` |
+| Fixed text | `text` | `/about/contact` | exactly that text | none |
+| Parameter | `:name` or `[name]` | `/users/:id` | one segment | `{ id: '10' }` |
+| Optional parameter | `[[name]]` | `/users/[[id]]` | zero or one segment | `{ id: '' }` for `/users` |
+| Rest of the path | `[...name]` | `/docs/[...path]` | one or more segments | `{ path: 'guide/install' }` |
+| Rest, or nothing | `[[...name]]` | `/blog/[[...slug]]` | zero or more segments | `{ slug: '' }` for `/blog` |
+| Rest, without a name | `*` | `/assets/*` | one or more segments | `{ '*': 'css/main.css' }` |
 
-- Catch-all, optional catch-all and wildcard take the rest of the path, so they must be the last segment. An optional segment must be the last one too.
-- One trailing slash is ignored, in templates and in paths: `/about` and `/about/` are the same route.
-- A parameter never matches an empty segment: `/users//` and `/docs//etc` give no match. Repeated slashes after the first segment of a catch-all stay in its value (`a//b`).
-- `find` expects only the pathname. Remove the query string first, or `/users/1?x=1` gives `{ id: '1?x=1' }`.
-- Values are the raw text of the path. Reminist does not decode percent-encoding and does not resolve `..`. Before you open a file with a captured value, decode it, resolve it and check that the result is inside your directory.
-- `params` has no prototype, so a parameter called `constructor` is safe. Use `Object.hasOwn(params, name)` instead of `params.hasOwnProperty(name)`.
+`[[name]]` and the three forms that take the rest of the path only work as the last segment.
 
-## One parameter segment per parent
+One slash at the end makes no difference, in the route or in the path: `/about` and `/about/` are the same. But a parameter never takes an empty segment, so `/users//` and `/docs//etc` find no route. The only exception is in the forms that take the rest of the path: after the first segment, they keep repeated slashes in the value (`a//b`).
 
-Under the same parent, a router accepts any number of static segments and **one** parameter segment. A second, different one is a conflict and `add` throws:
+Take the query off before you call `find`. If you pass `/users/1?x=1`, the `id` comes out as `1?x=1`.
+
+Values come exactly as they were in the path: `%20` is not decoded and `..` is not resolved. Before you open a file with one, decode it, resolve it and check that the result is inside your folder.
+
+`params` has only the parameters of the route. `params.hasOwnProperty` and the other methods of an object don't exist there, so use `Object.hasOwn(params, name)`.
+
+## Routes that can't be used together
+
+`/files/:name` and `/files/*` would both answer `/files/report.pdf`. When two routes have different parameters in the same place, like these, `add` throws:
 
 ```typescript
 import { Reminist } from 'reminist'
@@ -82,20 +81,20 @@ try {
 // such as "/files/all/*".
 ```
 
-Both routes accept `/files/report.pdf`, and nothing in the templates says which one you meant. The router refuses the pair at startup instead of choosing for you. A refused `add` leaves the router as it was.
+The routes you added before the error keep working.
 
-Every pair of different parameter segments conflicts:
+Each place takes any number of fixed texts, but only one parameter:
 
-| Under the same parent | Result |
+| In the same place | Result |
 | :--- | :--- |
-| `:id` and `:id` (for example `/users/:id` and `/users/:id/posts`) | accepted, same segment |
-| `new` and `:id` | accepted, static next to parameter |
-| `:id` and `:userId` | conflict, two names for one segment |
-| `:id` and `[id]` | conflict, use one spelling |
-| `:id` and `[[id]]`, `[...path]`, `[[...path]]` or `*` | conflict |
-| any two of `[[id]]`, `[...path]`, `[[...path]]` and `*` | conflict |
+| `:id` and `:id` (for example `/users/:id` and `/users/:id/posts`) | accepted, it's the same parameter |
+| `new` and `:id` | accepted, `new` is fixed text |
+| `:id` and `:userId` | refused, two names for one value |
+| `:id` and `[id]` | refused, write it the same way in both |
+| `:id` and `[[id]]`, `[...path]`, `[[...path]]` or `*` | refused |
+| any two of `[[id]]`, `[...path]`, `[[...path]]` and `*` | refused |
 
-To serve both one segment and many, put the routes under different static segments, or register only the one that accepts everything and look at the captured value:
+If you need one route for a single segment and another for many, start each with a different fixed text, or add only `/files/*` and check its value.
 
 ```typescript
 import { Reminist } from 'reminist'
@@ -108,24 +107,22 @@ console.log(router.find('GET', '/files/by-name/report.pdf').node?.store) // one 
 console.log(router.find('GET', '/files/tree/2026/report.pdf').node?.store) // a path inside the tree
 ```
 
-## Templates that are refused
+## Routes that `add` refuses
 
-`add` also throws for a template that could never match or that would lose a value. The message has the template and the correction:
+`add` also throws if a route could never answer, or would lose a value. The message shows the route and the reason:
 
-| Template | Why |
+| Route | Why |
 | :--- | :--- |
-| `/static/*/raw` | nothing after `*`, `[...name]` or `[[...name]]` can match |
+| `/static/*/raw` | `*`, `[...name]` and `[[...name]]` take everything that comes after them |
 | `/files/[id`, `/x/:`, `/files/*rest` | not a valid parameter |
-| `/x/:id?`, `/x/:path*`, `/x/:id(\d+)` | optional markers and patterns of other routers are not supported; write `[[id]]` or `[...path]`, and check the value after the lookup |
-| `/[[lang]]/about` | an optional segment must be the last one |
-| `/orders/:id/items/:id` | two parameters with one name |
-| `/a//b` | an empty segment |
+| `/x/:id?`, `/x/:path*`, `/x/:id(\d+)` | `?`, `*` and patterns after a name are not supported; write `[[id]]` or `[[...path]]`, and check the value after the search |
+| `/[[lang]]/about` | an optional parameter must be the last segment |
+| `/orders/:id/items/:id` | two parameters have the same name |
+| `/a//b` | there is an empty segment |
 
-## Which route wins
+## Which route answers when two match
 
-1. A template without parameters that equals the path always wins.
-2. Otherwise the path is read segment by segment, and the static segment is preferred over the parameter.
-3. If the static choice leads nowhere, the search goes back and tries the parameter. Values captured on the abandoned attempt are discarded.
+Fixed text beats a parameter, no matter which you added first. If it doesn't lead to a route, the search goes back and tries the parameter in the same place:
 
 ```typescript
 import { Reminist } from 'reminist'
@@ -139,43 +136,45 @@ console.log(router.find('GET', '/users/admin').node?.store)         // user
 console.log(router.find('GET', '/users/admin').params.id)           // admin
 ```
 
-The second lookup falls back to `:id` because `/users/admin` is not a route of its own.
+Nobody added a `/users/admin` route, so `/users/:id` answers, with `admin` as the id.
 
-The order in which routes are registered does not matter.
-
-## API
+## Methods
 
 ### `new Reminist({ keys })`
 
-Creates a router with the given groups.
+Creates a router. `keys` lists the groups of routes, such as `['GET', 'POST']`.
 
 ### `add(key, path, store)`
 
-Registers `path` and returns the router, typed with the new route. Adding the same path again replaces its `store`. Throws an `Error` on a [conflict](#one-parameter-segment-per-parent) and for a [malformed template](#templates-that-are-refused).
+Adds a route with your data in `store`, and returns the router with the type of the new route. If the route exists, the new `store` replaces the old one. Throws an `Error` if the route [conflicts with another](#routes-that-cant-be-used-together) or is one that [`add` refuses](#routes-that-add-refuses).
 
 ### `find(key, path)`
 
-Returns `{ node, params }`. `node` is `null` when nothing matches, and `params` is then empty. `node.store` is what you passed to `add`. The requested path is not kept in memory after the call.
+Returns `{ node, params }`. `node.store` is what you passed to `add`, and `params` has the values of the path. If no route matches, `node` is `null` and `params` is empty.
+
+### `match(key, url)`
+
+Returns only the `node`, or `null`, without reading the values. The path can have its query, as in `/users/42?tab=posts`. Use it when another library reads the values, such as [url-ast](https://github.com/AsterFlow/url-ast).
 
 ### `has(key, path)`
 
-Whether `find` would return a node for that path.
+Returns `true` if some route answers the path.
 
 ### `delete(key, path)`
 
-Removes the route registered with that template. Once it is gone, another kind of parameter may take its place.
+Removes a route, written as in `add`. Once `/files/:name` is gone, you can add `/files/*`.
 
 ### `getRoutes(key?)`
 
-The registered templates of one key as an array, or of every key as an object.
+Returns an array with the routes of one key or, without a key, an object with the routes of all of them.
 
 ### `getRoot(key)`
 
-The root `Node` of a key, to inspect the tree. A node has `name`, `type` (a `NodeType`), `endpoint`, `store`, `staticChildren`, `parameterChild` and `paramNames`. Templates without parameters live in a separate index and are not part of the tree.
+Returns the first `Node` of the tree of a key. It's for tools that inspect the routes. A node has `name`, `type` (a `NodeType`), `endpoint`, `store`, `staticChildren`, `parameterChild` and `paramNames`. Routes without parameters are not in this tree, but `getRoutes` lists them.
 
-## Types
+## What TypeScript knows
 
-The path given to `find` selects the route, so `store` and `params` have precise types:
+When the path is written in your code, `store` and `params` have the types of the route that answers it:
 
 ```typescript
 import { Reminist, type ExtractParams } from 'reminist'
@@ -194,7 +193,7 @@ const example: Params = { id: '1', post: '2' }
 console.log(example.post) // 2
 ```
 
-A server only knows the path at run time. Then `store` is the union of the stores of that key, and `params` is `Record<string, string>`. Give the stores of a key the same shape, and the union is ready to use:
+In a server, the path only arrives with the request, so `store` can be the data of any route of that key, and `params` is `Record<string, string>`. If all the routes of a key store data of the same shape, you can use `store` without checking its type:
 
 ```typescript
 import { Reminist } from 'reminist'
@@ -214,11 +213,11 @@ console.log(serve('/posts/2')) // post 2
 console.log(serve('/about')) // not found
 ```
 
-Stores are typed per key, so the same template under `GET` and `POST` keeps two separate types. A router that lost its types, because the value returned by `add` was not kept, gives `unknown` stores.
+The same route can store one type in `GET` and another in `POST`. If `store` is `unknown`, the code didn't keep the router that `add` returned.
 
-## Tracing a lookup
+## Why a route did not answer
 
-`reminist/trace` returns the steps of an insertion or a lookup, for visualizations and debugging. It is a separate entry point, so it adds nothing to a bundle that does not import it. It is experimental: step kinds and fields may change in a minor release.
+When a search doesn't give the route you expected, `reminist/trace` shows each step it took. It does the same for `add`. It's a separate import, so it adds nothing to your bundle if you don't use it. It's experimental: the steps and their fields may change in a minor version.
 
 ```typescript
 import { Reminist } from 'reminist'
@@ -232,13 +231,15 @@ console.log(traceFind(router, 'GET', '/users/admin').map(step => step.kind).join
 // split, match-static, match-static, dead-end, backtrack, match-dynamic, endpoint
 ```
 
-`traceFind` runs the same matcher as `find`, so a trace cannot disagree with the real result. `traceAdd` registers the route, and reports a conflict as a last step of kind `conflict` instead of throwing.
+Here the search goes into `admin`, finds no route there and goes back to try `:id`. `traceFind` finds the same route as `find`. `traceAdd` really adds the route, but it doesn't throw on a conflict: its last step is `conflict`.
 
 ## Performance
 
-Routes without parameters are answered by one lookup in an index. The others are stored in a **segment trie**, with one node per path segment. (A radix tree would split segments into shared prefixes; Reminist never does.) A lookup only follows the nodes that match the path, and visits each of them at most once, so adding unrelated routes does not slow it down.
+In a test that mixes 30 routes of every kind, in Bun, one `find` takes 88 ns (billionths of a second). The default router of Hono takes 549 ns. `match` takes 75 ns, but it doesn't read `params`.
 
-[BENCHMARK.md](https://github.com/AsterFlow/Reminist/blob/main/BENCHMARK.md) has a comparison with Memoirist, Rou3 and Radix-Way, including the cases where Reminist is slower. Run it with:
+Reminist doesn't always win. On a route without parameters, Radix-Way takes 31 ns and `find` takes 53. The [performance page](https://asterflow.github.io/Reminist/project/performance) compares eight routers in Bun and Node, and shows every case where Reminist loses.
+
+[BENCHMARK.md](https://github.com/AsterFlow/Reminist/blob/main/BENCHMARK.md) has a second test, against Memoirist, Rou3 and Radix-Way, that also measures how long it takes to add the routes. To run it:
 
 ```bash
 bun run build
@@ -247,7 +248,7 @@ cd bench && bun install && bun src/index.ts
 
 ## Contributing
 
-Issues and pull requests are welcome. Before sending one, run `bun run typecheck`, `bun test` and `bun run build`. Changes are listed in [CHANGELOG.md](https://github.com/AsterFlow/Reminist/blob/main/CHANGELOG.md).
+Issues and pull requests are welcome. Before you send one, run `bun run typecheck`, `bun test` and `bun run build`. What changed in each version is in [CHANGELOG.md](https://github.com/AsterFlow/Reminist/blob/main/CHANGELOG.md).
 
 ## License
 

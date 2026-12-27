@@ -1,20 +1,20 @@
-import type { AddRoute, DeleteRoute, FindResult, ReministOptions, RouteToAutocomplete, RoutesOf, StoreUnion } from '../types/reminist'
-import type { InsertObserver, LookupObserver } from '../types/trace'
+import type { AddRoute, DeleteRoute, FindResult, PathOf, ReministOptions, RouteToAutocomplete, RoutesOf, StoreUnion } from '../types/reminist'
+import type { InsertObserver } from '../types/trace'
 import { conflictMessage } from '../utils/conflictMessage'
-import { matchNode } from '../utils/matchNode'
-import { NullProtoObj } from '../utils/nullPrototype'
+import { Edge, ends, plant, search, starts, uproot } from '../utils/letterTree'
+import { NullProtoObj, WildcardParams } from '../utils/nullPrototype'
 import { canonicalPath, isParameterSegment, pathEnd, pathStart, splitPathSegments } from '../utils/path'
+import { CHAR_SLASH } from '../utils/charCodes'
 import { checkTemplate } from '../utils/checkTemplate'
-import { Node } from './Node'
-
-type AnyNode = Node<any, any, any>
+import { Node, type AnyNode } from './Node'
+import { NodeType } from '../types/node'
 
 /**
- * Reminist - A high-performance, type-safe router based on a segment trie.
+ * Reminist - A high-performance, type-safe router based on a radix tree.
  *
- * The trie has one node per path segment (the text between two slashes). It is not a radix
- * tree: a radix tree compresses by character, merging shared prefixes inside a segment into
- * a single edge, while Reminist never splits a segment.
+ * Two trees hold the routes. The radix tree joins the letters that routes have in common, and
+ * answers every search. The segment trie has one node per path segment (the text between two
+ * slashes): it finds conflicts, holds the data and explains a search in a trace.
  *
  * Supports static routes, dynamic parameters, catch-all, and wildcards with
  * full TypeScript inference for parameters and stored data.
@@ -27,12 +27,13 @@ type AnyNode = Node<any, any, any>
  * @template Keys A readonly array of keys (e.g., HTTP methods) used to group routes.
  */
 export class Reminist<
-  const Context extends Record<string, any> = {},
+  const Context extends Record<string, unknown> = {},
   const Keys extends readonly string[] = readonly string[]
 > {
-  private keys: Keys = [] as unknown as Keys
+  private readonly keys: readonly Keys[number][]
   private rootNodes: Record<string, AnyNode>                 = new NullProtoObj()
-  private staticNodeIndex: Record<string, Record<string, AnyNode>> = new NullProtoObj()
+  private searchTrees: Record<string, Edge>                      = new NullProtoObj()
+  private staticNodes: Record<string, Record<string, AnyNode>>     = new NullProtoObj()
   private registeredPaths: Record<string, Record<string, boolean>> = new NullProtoObj()
 
   /**
@@ -40,12 +41,10 @@ export class Reminist<
    * @param options Configuration options including top-level keys.
    */
   constructor(options?: ReministOptions<Keys>) {
-    if (options?.keys) this.keys = options.keys
+    this.keys = options?.keys ?? []
 
-    for (let i = 0, len = this.keys.length; i < len; i++) {
-      const method = this.keys[i]!
+    for (const method of this.keys) {
       this.rootNodes[method]       = new Node({ name: '/', endpoint: false })
-      this.staticNodeIndex[method] = new NullProtoObj()
       this.registeredPaths[method] = new NullProtoObj()
     }
   }
@@ -56,7 +55,8 @@ export class Reminist<
    * @returns The root Node for the given key.
    */
   getRoot<K extends Keys[number]>(key: K): Node<StoreUnion<RoutesOf<Context, K>>, string, boolean> {
-    return this.rootNodes[key] ??= new Node({ name: '/', endpoint: false })
+    const root = this.rootNodes[key] ??= new Node({ name: '/', endpoint: false })
+    return root as Node<StoreUnion<RoutesOf<Context, K>>, string, boolean>
   }
 
   /**
@@ -90,23 +90,23 @@ export class Reminist<
     checkTemplate(key, path, segments)
 
     if (!segments.some(isParameterSegment)) {
-      const index = this.staticNodeIndex[key] ??= new NullProtoObj()
-      index[template] = new Node<any, string, boolean>({ name: template, endpoint: true, store })
+      const nodes = this.staticNodes[key] ??= new NullProtoObj<AnyNode>()
+      const node  = nodes[template] = new Node<unknown, string, true>({ name: template, endpoint: true, store })
+      plant(this.searchTrees[key] ??= new Edge(''), segments, node)
       this.rememberPath(key, template)
       return
     }
 
     let current: AnyNode = this.getRoot(key)
 
-    for (let i = 0, len = segments.length; i < len; i++) {
-      const segment = segments[i]!
+    for (const [i, segment] of segments.entries()) {
       const existing: AnyNode | null | undefined = isParameterSegment(segment)
         ? current.parameterChild
         : current.staticChildren[segment]
 
       if (existing && existing.name !== segment) {
         observer?.conflict(existing, segment)
-        throw new Error(conflictMessage(key, segments, i, existing))
+        throw new Error(conflictMessage(key, segments, i, segment, existing))
       }
 
       const child: AnyNode = existing ?? new Node({ name: segment, endpoint: false })
@@ -118,6 +118,7 @@ export class Reminist<
 
     current.endpoint = true
     current.store    = store
+    plant(this.searchTrees[key] ??= new Edge(''), segments, current)
     this.rememberPath(key, template)
   }
 
@@ -130,9 +131,8 @@ export class Reminist<
   /**
    * Finds a registered route matching the given path.
    *
-   * Fully static routes are answered by the exact-match index. Otherwise the segment trie is
-   * walked one segment at a time, preferring the static child and going back to the parameter
-   * child when the static one does not lead to a route. Parameters of abandoned branches are
+   * The radix tree is walked by comparing letters in place, preferring text and going back to a
+   * parameter when the text does not lead to a route. Parameters of abandoned branches are
    * discarded, and a miss has no parameters. Nothing about the requested path is kept.
    *
    * @template P The literal path string to search for.
@@ -144,39 +144,73 @@ export class Reminist<
     key: K,
     path: P,
   ): FindResult<Context, K, P> {
-    const values: string[]               = []
-    const params: Record<string, string> = new NullProtoObj()
-    const node                           = this.lookup(key, path as string, values)
+    const tree = this.searchTrees[key]
+    const size = path.length
+    // The same as `lookup`, written here because a search is short enough for the extra calls to show.
+    const node = tree === undefined ? null : search(
+      tree,
+      path,
+      path.charCodeAt(0) === CHAR_SLASH ? 1 : 0,
+      size > 1 && path.charCodeAt(size - 1) === CHAR_SLASH ? size - 1 : size,
+    )
+    if (node === null) return { node, params: new NullProtoObj() } as unknown as FindResult<Context, K, P>
 
-    if (node) {
-      const names = node.paramNames
-      for (let i = 0; i < names.length; i++) params[names[i]!] = values[i]!
+    const names = node.paramNames
+    if (names.length === 0) return { node, params: new NullProtoObj() } as unknown as FindResult<Context, K, P>
+
+    // The name `*` is known in advance, which makes this object cheaper than one with any name.
+    if (node.type === NodeType.Wildcard && names.length === 1) {
+      return { node, params: new WildcardParams(path.substring(starts[0] ?? 0, ends[0])) } as unknown as FindResult<Context, K, P>
+    }
+
+    const params: Record<string, string> = new NullProtoObj()
+    for (let i = 0; i < names.length; i++) {
+      const name = names[i]
+      if (name !== undefined) params[name] = path.substring(starts[i] ?? 0, ends[i])
     }
 
     return { node, params } as unknown as FindResult<Context, K, P>
   }
 
   /**
-   * Lookup shared by `find` and the tracing entry point. Writes what each of the
-   * `paramNames` of the returned node captured into `values`, at the same index.
+   * Finds the route of a URL without reading its values, for when another library reads them.
+   * It takes the URL as a server receives it: the query does not count. A `#` is not looked for,
+   * because browsers never send it.
+   *
+   * @param key The key of the route, such as `GET`.
+   * @param url The path, with or without a query, such as `/users/42?tab=posts`.
+   * @returns The node of the route, or `null`. What you gave to `add` is in `node.store`.
+   */
+  match<K extends Keys[number], const Url extends RouteToAutocomplete<Extract<keyof RoutesOf<Context, K>, string>> | (string & {})>(
+    key: K,
+    url: Url,
+  ): FindResult<Context, K, PathOf<Url>>['node'] {
+    const tree = this.searchTrees[key]
+    if (tree === undefined) return null
+
+    let end = url.indexOf('?')
+    if (end === -1) end = url.length
+    if (end > 1 && url.charCodeAt(end - 1) === CHAR_SLASH) end--
+
+    return search(tree, url, url.charCodeAt(0) === CHAR_SLASH ? 1 : 0, end) as FindResult<Context, K, PathOf<Url>>['node']
+  }
+
+  /**
+   * Lookup shared by `find`, `has` and the tracing entry point. Writes the place of the value of
+   * each of the `paramNames` of the returned node to `starts` and `ends`.
    * @internal
    */
-  lookup(
-    key: Keys[number],
-    path: string,
-    values: string[],
-    observer?: LookupObserver,
-  ): AnyNode | null {
-    const start       = pathStart(path)
-    const end         = pathEnd(path)
-    const staticIndex = this.staticNodeIndex[key]
-    const staticHit   = staticIndex && (staticIndex[path] ?? (start === 0 || end < path.length ? staticIndex[canonicalPath(path)] : undefined))
-    if (staticHit) return staticHit
+  lookup(key: Keys[number], path: string): AnyNode | null {
+    const tree = this.searchTrees[key]
+    return tree === undefined ? null : search(tree, path, pathStart(path), pathEnd(path))
+  }
 
-    const root = this.rootNodes[key]
-    if (!root) return null
-
-    return matchNode(root, path, start === end ? end + 1 : start, end, values, 0, observer)
+  /**
+   * The trie of a key, if it has one. For the tracing entry point.
+   * @internal
+   */
+  trieOf(key: Keys[number]): AnyNode | undefined {
+    return this.rootNodes[key]
   }
 
   /**
@@ -190,7 +224,7 @@ export class Reminist<
     key: K,
     path: P,
   ): boolean {
-    return this.lookup(key, path, []) !== null
+    return this.lookup(key, path) !== null
   }
 
   /**
@@ -205,51 +239,51 @@ export class Reminist<
     key: K,
     path: P,
   ): DeleteRoute<Context, Keys, K, P> {
+    this.remove(key, path)
+    return this as unknown as DeleteRoute<Context, Keys, K, P>
+  }
+
+  private remove(key: Keys[number], path: string): void {
     const template = canonicalPath(path)
     delete this.registeredPaths[key]?.[template]
 
-    if (this.staticNodeIndex[key]?.[template]) {
-      delete this.staticNodeIndex[key]![template]
-      return this as any
+    const segments   = splitPathSegments(path)
+    const tree       = this.searchTrees[key]
+    const staticNode = this.staticNodes[key]?.[template]
+    if (staticNode) {
+      delete this.staticNodes[key]?.[template]
+      if (tree) uproot(tree, segments, staticNode)
+      return
     }
 
-    const segments = splitPathSegments(path)
-    if (segments.length === 0 && path !== '/') return this as any
+    if (segments.length === 0 && path !== '/') return
 
     let current: AnyNode | undefined = this.rootNodes[key]
-    if (!current) return this as any
+    if (!current) return
 
-    const ancestorStack = [current]
+    const parents: AnyNode[] = []
 
-    for (let i = 0, len = segments.length; i < len; i++) {
-      const segment = segments[i]!
+    for (const segment of segments) {
       const child: AnyNode | undefined =
         current.staticChildren[segment] ??
         (current.parameterChild?.name === segment ? current.parameterChild : undefined)
 
-      if (!child) return this as any
+      if (!child) return
 
+      parents.push(current)
       current = child
-      ancestorStack.push(current)
     }
 
-    if (!current.endpoint) return this as any
+    if (!current.endpoint) return
 
     current.endpoint = false
     current.store    = undefined
+    if (tree) uproot(tree, segments, current)
 
-    for (let i = ancestorStack.length - 1; i > 0; i--) {
-      const node   = ancestorStack[i]!
-      const parent = ancestorStack[i - 1]!
-
-      if (!node.endpoint && node.childCount === 0) {
-        parent.removeChild(node)
-      } else {
-        break
-      }
+    for (let parent = parents.pop(); parent && !current.endpoint && current.childCount === 0; parent = parents.pop()) {
+      parent.removeChild(current)
+      current = parent
     }
-
-    return this as any
   }
 
   /**
@@ -268,12 +302,11 @@ export class Reminist<
       return paths ? Object.keys(paths) : []
     }
 
-    const result = new NullProtoObj() as { [K in Keys[number]]: string[] }
-    for (let i = 0, len = this.keys.length; i < len; i++) {
-      const method = this.keys[i] as Keys[number]
+    const result: Record<string, string[]> = new NullProtoObj<string[]>()
+    for (const method of this.keys) {
       const paths  = this.registeredPaths[method]
       result[method] = paths ? Object.keys(paths) : []
     }
-    return result
+    return result as { [K in Keys[number]]: string[] }
   }
 }

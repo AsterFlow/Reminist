@@ -11,8 +11,7 @@ const UNSUPPORTED_MARKER = /[?()]|[^*]\*/
 const REST_TYPES: readonly NodeType[] = [NodeType.CatchAll, NodeType.OptionalCatchAll, NodeType.Wildcard]
 
 /** What is wrong with the segment at `index`, with the correction, or undefined. */
-function findMistake(segments: string[], index: number, names: Set<string>): string | undefined {
-  const segment             = segments[index]!
+function findMistake(segments: string[], index: number, segment: string, names: Set<string>): string | undefined {
   const { type, paramName } = Node.resolveSegmentType(segment)
 
   if (segment === '') return 'it has an empty segment. Remove the repeated "/".'
@@ -52,8 +51,8 @@ function findMistake(segments: string[], index: number, names: Set<string>): str
 export function checkTemplate(key: string, path: string, segments: string[]): void {
   const names = new Set<string>()
 
-  for (let i = 0; i < segments.length; i++) {
-    const mistake = findMistake(segments, i, names)
+  for (const [i, segment] of segments.entries()) {
+    const mistake = findMistake(segments, i, segment, names)
     if (mistake) throw new Error(`[Reminist] Cannot add ${key} "${path}": ${mistake}`)
   }
 }

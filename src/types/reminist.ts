@@ -53,14 +53,32 @@ export type RouteToAutocomplete<T extends string> = T extends `${infer Segment}/
   ? `${SegmentToAutocomplete<Segment>}/${RouteToAutocomplete<Rest>}`
   : SegmentToAutocomplete<T>
 
+/** Whether a segment of a template takes `Text`, which has no slash. A parameter never takes an empty text. */
+type SegmentAccepts<Segment extends string, Text extends string> =
+  [SegmentParam<Segment>] extends [never] ? Text extends Segment ? true : false
+  : Text extends '' ? false : true
+
+/** Compares one segment at a time, as the router does, both without the first slash. */
+type PathAccepts<T extends string, P extends string> =
+  T extends `[...${string}]` | `[[...${string}]]` | `*${string}` ? P extends '' | `/${string}` ? false : true
+  : T extends `${infer Segment}/${infer Rest}`
+    ? P extends `${infer Text}/${infer End}`
+      ? SegmentAccepts<Segment, Text> extends true ? PathAccepts<Rest, End> : false
+      : Rest extends `[[${string}]]` ? SegmentAccepts<Segment, P> : false
+    : P extends `${string}/${string}` ? false : SegmentAccepts<T, P>
+
+/** The root path has no segments, so only the root itself or an optional segment takes it. */
+type PathMatches<T extends string, P extends string> =
+  P extends '' ? T extends '' | `[[${string}]]` ? true : false : PathAccepts<T, P>
+
 /**
  * Registered templates matched by a path.
  * @template P The path to match.
  * @template R The registered route templates.
  */
 export type MatchRoute<P extends string, R extends string> =
-  R extends any
-    ? P extends RouteToType<R> ? R : never
+  R extends unknown
+    ? PathMatches<R extends `/${infer T}` ? T : R, P extends `/${infer Rest}` ? Rest : P> extends true ? R : never
     : never
 
 /**
@@ -70,7 +88,7 @@ export type MatchRoute<P extends string, R extends string> =
  */
 export type ExtractParams<T extends string> = [T] extends [never]
   ? Record<string, string>
-  : T extends any
+  : T extends unknown
     ? [RouteParams<T>] extends [never]
       ? Record<string, string>
       : { [Param in RouteParams<T>]: string }
@@ -82,6 +100,10 @@ export type CanonicalPath<P extends string> =
   : P extends '' | '/' ? '/'
   : P extends `/${string}` ? (P extends `${infer Rest}/` ? Rest : P)
   : CanonicalPath<`/${P}`>
+
+/** The path of a URL that starts at its path: what comes before the first `?`. */
+export type PathOf<Url extends string> =
+  Url extends `${infer Before}?${string}` ? Before : Url
 
 /** `true` for `string` and for patterns such as `` `/users/${string}` ``. */
 type IsRuntimePath<P extends string> = {} extends Record<P, 1> ? true : false
@@ -121,7 +143,7 @@ type RuntimeStore<Routes> = Routes extends { '': infer S } ? S : never
  * not mention `Context`, and neither must the type of the added route, or the cost doubles with each call.
  * @template Context The context before the call.
  */
-export type AddRoute<Context extends Record<string, any>, Keys extends readonly string[], Key extends string, P extends string, S> =
+export type AddRoute<Context extends Record<string, unknown>, Keys extends readonly string[], Key extends string, P extends string, S> =
   IsRuntimeRoute<Key, P> extends true
     ? Reminist<Omit<Context, RouteName<Key, P>> & { [Route in RouteName<Key, P>]: S | Context[Route & keyof Context] }, Keys>
     : Reminist<
@@ -131,7 +153,7 @@ export type AddRoute<Context extends Record<string, any>, Keys extends readonly 
     >
 
 /** Router after `delete(key, path)`. A path known only at run time may be any route, so every type is kept. */
-export type DeleteRoute<Context extends Record<string, any>, Keys extends readonly string[], Key extends string, P extends string> =
+export type DeleteRoute<Context extends Record<string, unknown>, Keys extends readonly string[], Key extends string, P extends string> =
   Reminist<IsRuntimeRoute<Key, P> extends true ? Context : Omit<Context, RouteName<Key, P>>, Keys>
 
 /** Result of a lookup among `Routes`, when `Matched` are the templates that accept the path. */
@@ -147,7 +169,7 @@ type Found<Routes, P extends string, Matched extends string> = {
  * A path known only at run time may be any route of the key, so `store` is the union of their stores.
  */
 export type FindResult<Context, Key extends string, P extends string> =
-  Key extends any
+  Key extends unknown
     ? Found<
       RoutesOf<Context, Key>,
       P,
