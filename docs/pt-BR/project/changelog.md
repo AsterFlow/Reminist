@@ -6,6 +6,10 @@ description: "Tudo o que mudou em cada versão do Reminist, da 1.0.0 até a mais
 
 Tudo o que mudou em cada versão, da mais nova para a mais antiga. Os números seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/). Os tempos estão em nanossegundos (ns) e foram medidos na mesma máquina, então só compare uns com os outros.
 
+## 2.1.1
+
+*27 de dezembro de 2026.* O README ficou mais curto: um exemplo, a tabela de velocidade e links para o site. O código é o mesmo da 2.1.0.
+
 ## 2.1.0
 
 *27 de dezembro de 2026.* Seu código da 2.0.0 continua funcionando, e toda busca dá o mesmo resultado. As buscas estão mais rápidas, e há um método novo.

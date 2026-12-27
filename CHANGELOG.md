@@ -2,6 +2,10 @@
 
 Everything that changed in each version, the newest first. Versions follow [Semantic Versioning](https://semver.org/). Times are in nanoseconds (ns) and were measured on one machine, so compare them only with each other.
 
+## 2.1.1
+
+*December 27, 2026.* The README is shorter: one example, the speed table and links to the site. The code is the same as in 2.1.0.
+
 ## 2.1.0
 
 *December 27, 2026.* Your code from 2.0.0 keeps working, and every search gives the same result. Searches are faster, and there is one new method.

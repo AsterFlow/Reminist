@@ -10,6 +10,9 @@ function documentedOutput(code: string): string {
   return [...code.matchAll(/console\.log\(.*\)\s*\/\/ (.+)$|^\/\/ (.+)$/gm)].map(match => match[1] ?? match[2]).join(' ')
 }
 
+/** Prints the values written as `params.id // "42"`, so that they are checked too. */
+const printValues = (code: string) => code.replace(/^([a-z][\w?.]*) (?=\/\/ ")/gm, 'console.log(JSON.stringify($1)) ')
+
 /** The site is installed apart from the library, so the examples with url-ast only run when it is there. */
 const urlAst = join(root, 'docs', 'node_modules', 'url-ast')
 const pages = [...new Bun.Glob('{guide,reference,project}/*.md').scanSync(join(root, 'docs')), 'index.md'].map(page => `docs/${page}`)
@@ -31,7 +34,7 @@ test('the Portuguese pages have the sections of the English ones', async () => {
 
 for (const file of ['README.md', 'GUIDE.md', 'MIGRATION.md', ...pages]) {
   const text     = await Bun.file(join(root, file)).text()
-  const examples = [...text.matchAll(/^```(?:ts|typescript)\n([\s\S]*?)^```/gm)].map(match => match[1]!)
+  const examples = [...text.matchAll(/^```(?:ts|typescript)\n([\s\S]*?)^```/gm)].map(match => printValues(match[1]!))
     // Examples that show 1.x code are marked as such and do not run on this version.
     .filter(code => !code.startsWith('// 1.x'))
     .filter(code => !code.includes("'url-ast'") || existsSync(urlAst))

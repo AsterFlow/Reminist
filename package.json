@@ -1,6 +1,6 @@
 {
   "name": "reminist",
-  "version": "2.1.0",
+  "version": "2.1.1",
   "description": "Zero-dependency, type-safe path router for TypeScript and JavaScript, built on a radix tree.",
   "main": "dist/cjs/index.cjs",
   "module": "dist/mjs/index.js",
